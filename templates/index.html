@@ -5,7 +5,7 @@
 {% set metric_values = metrics|default({}, true) %}
 {% set saved_runs = history|default([], true) %}
 {% set form_errors = validation_errors|default(errors|default([], true), true) %}
-{% set selected_algorithm = algorithm|default('fcfs') %}
+{% set selected_algorithm = selected_algorithm|default('fcfs') %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -69,7 +69,7 @@
               {% for saved_run in saved_runs %}
                 <tr data-testid="row-history-{{ saved_run.id|default(loop.index) }}">
                   <td><span class="run-id">#{{ saved_run.id|default('%03d'|format(loop.index)) }}</span></td>
-                  <td>{{ saved_run.algorithm|default('FCFS')|upper }}</td>
+                  <td>{{ saved_run.algorithm|default('FCFS')|upper }}<span class="mode-tag{% if not saved_run.is_preemptive %} non{% endif %}">{% if saved_run.is_preemptive %}preemptive{% else %}non-preemptive{% endif %}</span></td>
                   <td>{{ saved_run.process_count|default(saved_run.processes|length if saved_run.processes is defined else '—') }}</td>
                   <td>{{ saved_run.created_at|default(saved_run.timestamp|default('—')) }}</td>
                   <td><span class="state-badge completed">complete</span></td>
@@ -93,13 +93,23 @@
               <span class="state-badge completed">archived</span>
             </div>
             <div class="panel-body">
+              {% if history_detail.simulation is defined %}
+                {% set sim = history_detail.simulation %}
+                <div class="metric-grid detail-metrics" data-testid="detail-summary">
+                  <div class="metric"><span class="metric-label">Policy</span><div class="metric-value detail-text">{{ sim.algorithm|upper }}</div><span class="metric-unit">{% if sim.is_preemptive %}preemptive{% else %}non-preemptive{% endif %}</span></div>
+                  <div class="metric"><span class="metric-label">Avg. waiting</span><div class="metric-value">{{ '%.2f'|format(sim.avg_waiting) }}</div><span class="metric-unit">time units</span></div>
+                  <div class="metric"><span class="metric-label">Avg. turnaround</span><div class="metric-value">{{ '%.2f'|format(sim.avg_turnaround) }}</div><span class="metric-unit">time units</span></div>
+                  <div class="metric"><span class="metric-label">Quantum</span><div class="metric-value">{{ sim.time_quantum if sim.time_quantum is not none else '—' }}</div><span class="metric-unit">ticks</span></div>
+                  <div class="metric"><span class="metric-label">Processes</span><div class="metric-value">{{ sim.process_count }}</div><span class="metric-unit">jobs</span></div>
+                </div>
+              {% endif %}
               <div class="gantt-wrap">
                 <div class="gantt-chart">
                   <div class="gantt-track">
                     <span class="gantt-label">CPU / core 0</span>
                     <div class="gantt-segments">
                       {% for segment in history_detail.execution_segments|default([], true) %}
-                        <div class="segment" style="flex: {{ segment.width|default(1) }} 1 0;" title="{{ segment.process_id|default(segment.process|default('Process')) }} · {{ segment.start|default(0) }}–{{ segment.end|default(0) }}">
+                        <div class="segment" style="flex:1 1 0;" title="{{ segment.process_id|default(segment.process|default('Process')) }} · {{ segment.start|default(0) }}–{{ segment.end|default(0) }}">
                           <strong>{{ segment.process_id|default(segment.process|default('P1')) }}</strong>
                           <span>{{ segment.start|default(0) }}—{{ segment.end|default(0) }}</span>
                         </div>
@@ -110,6 +120,25 @@
                   </div>
                 </div>
               </div>
+              {% if history_detail.processes %}
+                <table class="state-table detail-table" data-testid="table-history-processes">
+                  <thead><tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Priority</th><th>Completion</th><th>Waiting</th><th>Turnaround</th><th>Response</th></tr></thead>
+                  <tbody>
+                  {% for p in history_detail.processes %}
+                    <tr>
+                      <td class="pid">{{ p.id }}</td>
+                      <td>{{ p.arrival }}</td>
+                      <td>{{ p.burst }}</td>
+                      <td>{{ p.priority }}</td>
+                      <td>{{ p.completion if p.completion is not none else '—' }}</td>
+                      <td>{{ p.waiting if p.waiting is not none else '—' }}</td>
+                      <td>{{ p.turnaround if p.turnaround is not none else '—' }}</td>
+                      <td>{{ p.response if p.response is not none else '—' }}</td>
+                    </tr>
+                  {% endfor %}
+                  </tbody>
+                </table>
+              {% endif %}
             </div>
           </section>
         {% endif %}
@@ -206,14 +235,20 @@
                   <label class="field-label" for="algorithm">Scheduling policy <span class="field-hint">dispatch rule</span></label>
                   <div class="select-wrap">
                     <select class="field-control" id="algorithm" name="algorithm" data-testid="select-algorithm">
-                      <option value="fcfs" {% if selected_algorithm in ['fcfs', 'FCFS'] %}selected{% endif %}>First Come, First Served (FCFS)</option>
-                      <option value="sjf" {% if selected_algorithm in ['sjf', 'SJF'] %}selected{% endif %}>Shortest Job First (SJF)</option>
-                      <option value="priority" {% if selected_algorithm in ['priority', 'Priority'] %}selected{% endif %}>Priority scheduling</option>
-                      <option value="round_robin" {% if selected_algorithm in ['round_robin', 'rr', 'Round Robin'] %}selected{% endif %}>Round Robin</option>
+                      <optgroup label="Non-preemptive">
+                        <option value="fcfs" {% if selected_algorithm == 'fcfs' %}selected{% endif %}>First Come, First Served (FCFS)</option>
+                        <option value="sjf" {% if selected_algorithm == 'sjf' %}selected{% endif %}>Shortest Job First (SJF)</option>
+                        <option value="priority" {% if selected_algorithm == 'priority' %}selected{% endif %}>Priority scheduling</option>
+                      </optgroup>
+                      <optgroup label="Preemptive">
+                        <option value="srtf" {% if selected_algorithm == 'srtf' %}selected{% endif %}>Shortest Remaining Time First (SRTF)</option>
+                        <option value="preemptive_priority" {% if selected_algorithm == 'preemptive_priority' %}selected{% endif %}>Priority scheduling (preemptive)</option>
+                        <option value="round_robin" {% if selected_algorithm == 'round_robin' %}selected{% endif %}>Round Robin</option>
+                      </optgroup>
                     </select>
                   </div>
                 </div>
-                <div class="field-group {% if selected_algorithm not in ['round_robin', 'rr', 'Round Robin'] %}hidden{% endif %}" id="quantum-field">
+                <div class="field-group {% if selected_algorithm != 'round_robin' %}hidden{% endif %}" id="quantum-field">
                   <label class="field-label" for="quantum">Time quantum <span class="field-hint">ticks per turn</span></label>
                   <input class="field-control" id="quantum" name="quantum" type="number" min="1" step="1" value="{{ quantum|default(2) }}" data-testid="input-quantum">
                 </div>
@@ -261,7 +296,8 @@
                           <span class="gantt-label">CPU / core 0</span>
                           <div class="gantt-segments">
                             {% for segment in run_segments %}
-                              <div class="segment" style="flex: {{ segment.width|default(segment.duration|default(1)) }} 1 0;" title="{{ segment.process_id|default(segment.process|default('Process')) }} · {{ segment.start|default(0) }}–{{ segment.end|default(0) }}" data-testid="segment-{{ loop.index }}">
+                              {% set segment_width = segment.width if segment.width is defined else (segment.duration|default(1)) %}
+                              <div class="segment" style="flex-grow: {{ segment_width }}; flex-basis: 0;" title="{{ segment.process_id|default(segment.process|default('P')) }} · {{ segment.start|default(0) }}–{{ segment.end|default(0) }}" data-testid="segment-{{ loop.index }}">
                                 <strong>{{ segment.process_id|default(segment.process|default('P' ~ loop.index)) }}</strong>
                                 <span>{{ segment.start|default(0) }}—{{ segment.end|default(0) }}</span>
                               </div>
@@ -349,7 +385,9 @@
               <div class="guide-list">
                 <div class="guide-item"><span class="guide-code">FCFS</span><div><strong>First come, first served</strong><p>Non-preemptive. Arrival order decides the next dispatch.</p></div><span class="guide-arrow">→</span></div>
                 <div class="guide-item"><span class="guide-code">SJF</span><div><strong>Shortest job first</strong><p>Non-preemptive. The smallest burst in the ready queue runs first.</p></div><span class="guide-arrow">→</span></div>
-                <div class="guide-item"><span class="guide-code">PRI</span><div><strong>Priority scheduling</strong><p>Lower priority values receive the CPU first in the default convention.</p></div><span class="guide-arrow">→</span></div>
+                <div class="guide-item"><span class="guide-code">PRI</span><div><strong>Priority scheduling</strong><p>Non-preemptive. Lower priority values receive the CPU first; a running process is never interrupted.</p></div><span class="guide-arrow">→</span></div>
+                <div class="guide-item"><span class="guide-code">P-PRI</span><div><strong>Priority scheduling (preemptive)</strong><p>A newly arrived process with a lower priority value takes the CPU immediately. Low-priority jobs can starve.</p></div><span class="guide-arrow">→</span></div>
+                <div class="guide-item"><span class="guide-code">SRTF</span><div><strong>Shortest remaining time first</strong><p>Preemptive SJF. The process with the least remaining burst runs; arrivals can interrupt it.</p></div><span class="guide-arrow">→</span></div>
                 <div class="guide-item"><span class="guide-code">RR</span><div><strong>Round Robin</strong><p>Preemptive rotation. Set a quantum to balance fairness and overhead.</p></div><span class="guide-arrow">→</span></div>
               </div>
             </div>

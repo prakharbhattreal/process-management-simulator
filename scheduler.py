@@ -8,7 +8,9 @@ from typing import Any, Callable
 ALGORITHMS = {
     "FCFS": "First Come, First Served",
     "SJF": "Shortest Job First",
-    "PRIORITY": "Priority Scheduling",
+    "PRIORITY": "Priority Scheduling (Non-preemptive)",
+    "PREEMPTIVE PRIORITY": "Priority Scheduling (Preemptive)",
+    "SRTF": "Shortest Remaining Time First",
     "ROUND ROBIN": "Round Robin",
 }
 
@@ -44,6 +46,34 @@ def _non_preemptive(
         completion[current["id"]] = clock
         remaining.remove(current)
     return segments, completion
+
+
+def _preemptive(processes, chooser):
+    remaining = {p["id"]: p["burst"] for p in processes}
+    completion = {}
+    run_counts = {p["id"]: 0 for p in processes}
+    segments = []
+    clock = 0
+    last_id = None
+    while len(completion) < len(processes):
+        available = [p for p in processes if p["arrival"] <= clock and remaining[p["id"]] > 0]
+        if not available:
+            nxt = min(p["arrival"] for p in processes if remaining[p["id"]] > 0)
+            _add_segment(segments, "IDLE", clock, nxt)
+            clock = nxt
+            last_id = None
+            continue
+        current = chooser(available, remaining)
+        pid = current["id"]
+        if pid != last_id:
+            run_counts[pid] += 1
+        _add_segment(segments, pid, clock, clock + 1)
+        remaining[pid] -= 1
+        clock += 1
+        last_id = pid
+        if remaining[pid] == 0:
+            completion[pid] = clock
+    return segments, completion, run_counts
 
 
 def _round_robin(
@@ -114,6 +144,20 @@ def simulate(
             ),
         )
         run_counts = {item["id"]: 1 for item in processes}
+    elif algorithm == "PREEMPTIVE PRIORITY":
+        segments, completion, run_counts = _preemptive(
+            processes,
+            lambda available, remaining: min(
+                available, key=lambda item: (item["priority"], item["arrival"], item["_order"])
+            ),
+        )
+    elif algorithm == "SRTF":
+        segments, completion, run_counts = _preemptive(
+            processes,
+            lambda available, remaining: min(
+                available, key=lambda item: (remaining[item["id"]], item["arrival"], item["_order"])
+            ),
+        )
     else:
         algorithm = "ROUND ROBIN"
         segments, completion, run_counts = _round_robin(processes, max(1, time_quantum))

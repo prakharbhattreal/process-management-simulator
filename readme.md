@@ -8,11 +8,14 @@ The project demonstrates important Operating System concepts such as **process c
 
 * Create and manage processes
 * Enter process ID, name, arrival time, burst time, and priority
-* Simulate CPU scheduling algorithms
+* Simulate CPU scheduling algorithms:
+  * Non-preemptive: FCFS, SJF, Priority
+  * Preemptive: SRTF, Priority (preemptive), Round Robin
 * Calculate:
 
   * Waiting Time
   * Turnaround Time
+  * Response Time
 * Display process execution/Gantt chart
 * Store simulation results in MySQL
 * Store process execution details in MySQL
@@ -37,7 +40,8 @@ Process-Management-Simulator/
 ├── app.py
 ├── database.py
 ├── scheduler.py
-├── schema.sql
+├── schema.sql              (fresh install)
+├── migration_v2.sql        (upgrade an existing database)
 ├── requirements.txt
 ├── .env
 ├── .gitignore
@@ -68,15 +72,20 @@ The database contains three main tables:
 
 ### Process
 
-Stores information about processes.
+Stores one row per process **per simulation** (primary key: `Simulation_ID, Process_ID`),
+including the results of that run.
 
 ```text
-Process_ID
+Simulation_ID, Process_ID
 Process_Name
 Arrival_Time
 Burst_Time
 Priority
 Status
+Completion_Time
+Waiting_Time
+Turnaround_Time
+Response_Time
 ```
 
 ### Simulation
@@ -86,6 +95,7 @@ Stores information about each scheduling simulation.
 ```text
 Simulation_ID
 Algorithm
+Is_Preemptive
 Time_Quantum
 Process_Count
 Avg_Waiting_Time
@@ -95,7 +105,7 @@ Created_At
 
 ### Execution
 
-Stores the execution timeline of processes.
+Stores the execution timeline of processes. A preempted process has several rows.
 
 ```text
 Execution_ID
@@ -147,6 +157,10 @@ schema.sql
 ```
 
 to create the required tables.
+
+If you already have a database from an older version, back it up and run
+`migration_v2.sql` instead (it makes `Process` per-simulation and adds the
+preemptive flag and per-process result columns).
 
 ### 5. Configure database credentials
 
@@ -226,6 +240,7 @@ SELECT * FROM Execution;
 SELECT
     s.Simulation_ID,
     s.Algorithm,
+    s.Is_Preemptive,
     s.Time_Quantum,
     s.Process_Count,
     s.Avg_Waiting_Time,
@@ -238,9 +253,26 @@ FROM Simulation s
 JOIN Execution e
     ON s.Simulation_ID = e.Simulation_ID
 JOIN Process p
-    ON e.Process_ID = p.Process_ID
+    ON e.Simulation_ID = p.Simulation_ID
+   AND e.Process_ID = p.Process_ID
 ORDER BY s.Simulation_ID, e.Execution_ID;
 ```
+
+### Compare preemptive vs non-preemptive runs
+
+```sql
+SELECT Is_Preemptive, COUNT(*) AS runs,
+       ROUND(AVG(Avg_Waiting_Time), 2) AS avg_wait,
+       ROUND(AVG(Avg_Turnaround_Time), 2) AS avg_turnaround
+FROM Simulation
+GROUP BY Is_Preemptive;
+```
+
+## Assumptions
+
+* Context-switch time is zero.
+* Lower priority number = higher priority.
+* Preemptive algorithms re-evaluate the ready queue every time unit (integer inputs).
 
 ## Purpose
 

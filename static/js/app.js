@@ -15,7 +15,9 @@
   var notes = {
     fcfs: "FCFS is non-preemptive: the oldest ready process gets the CPU first.",
     sjf: "SJF is non-preemptive: the shortest burst in the ready queue gets the next dispatch.",
-    priority: "Priority scheduling selects the most urgent ready process. Lower values are treated as higher priority.",
+    priority: "Non-preemptive priority: the most urgent ready process runs next, but a running process is never interrupted. Lower values mean higher priority.",
+    preemptive_priority: "Preemptive priority: the CPU is re-checked every tick, so a newly arrived process with a lower priority value interrupts the running one. Lower values mean higher priority.",
+    srtf: "SRTF is preemptive SJF: the process with the least remaining burst runs, and a new arrival with a shorter remaining time interrupts it.",
     round_robin: "Round Robin rotates through ready processes. Each process receives the CPU for one quantum."
   };
 

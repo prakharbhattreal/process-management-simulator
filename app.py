@@ -183,10 +183,10 @@ def run_simulation():
 
     if algorithm not in ALGORITHMS:
         flash("Choose a valid scheduling algorithm.", "error")
-        return redirect(url_for("home"))
+        return redirect(url_for("index"))
     if not processes:
         flash("Add at least one process with a burst time greater than zero.", "error")
-        return redirect(url_for("home"))
+        return redirect(url_for("index"))
 
     result = simulate(processes, algorithm, time_quantum)
     simulation_id = save_simulation(result)
