@@ -7,6 +7,11 @@ import mysql.connector
 
 load_dotenv()
 
+# Algorithms that can interrupt a running process. Stored in Simulation.Is_Preemptive
+# so runs can be filtered/compared in SQL without parsing the algorithm name.
+PREEMPTIVE_ALGORITHMS = {"ROUND ROBIN", "PREEMPTIVE PRIORITY", "SRTF"}
+
+
 def _connect():
     return mysql.connector.connect(
         host=os.getenv("DB_HOST"),
@@ -19,7 +24,8 @@ def _connect():
 
 def init_database() -> None:
     """
-    Database tables are already created in MySQL Workbench.
+    Database tables are created from schema.sql (fresh install) or
+    migration_v2.sql (existing database) in MySQL Workbench.
     Nothing needs to be created here.
     """
     connection = _connect()
@@ -37,15 +43,17 @@ def save_simulation(result: dict[str, Any]) -> int:
             INSERT INTO Simulation
                 (
                     Algorithm,
+                    Is_Preemptive,
                     Time_Quantum,
                     Process_Count,
                     Avg_Waiting_Time,
                     Avg_Turnaround_Time
                 )
-            VALUES (%s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s)
             """,
             (
                 result["algorithm"],
+                result["algorithm"] in PREEMPTIVE_ALGORITHMS,
                 result["time_quantum"],
                 len(result["metrics"]),
                 result["avg_waiting"],
@@ -59,38 +67,49 @@ def save_simulation(result: dict[str, Any]) -> int:
         if simulation_id is None:
             raise RuntimeError("Failed to create simulation record.")
 
-        # Insert / update processes
+        # Response time = first time on the CPU minus arrival.
+        # Segments are chronological, so the first one seen per process is its first run.
+        first_start: dict[str, int] = {}
+        for segment in result["segments"]:
+            if segment["process_id"] != "IDLE":
+                first_start.setdefault(segment["process_id"], segment["start"])
+
+        # Insert processes (one row per process per simulation)
         for metric in result["metrics"]:
             cursor.execute(
                 """
                 INSERT INTO Process
                     (
+                        Simulation_ID,
                         Process_ID,
                         Process_Name,
                         Arrival_Time,
                         Burst_Time,
                         Priority,
-                        Status
+                        Status,
+                        Completion_Time,
+                        Waiting_Time,
+                        Turnaround_Time,
+                        Response_Time
                     )
-                VALUES (%s, %s, %s, %s, %s, %s)
-                ON DUPLICATE KEY UPDATE
-                    Process_Name = VALUES(Process_Name),
-                    Arrival_Time = VALUES(Arrival_Time),
-                    Burst_Time = VALUES(Burst_Time),
-                    Priority = VALUES(Priority),
-                    Status = VALUES(Status)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
+                    simulation_id,
                     metric["id"],
                     metric["name"],
                     metric["arrival"],
                     metric["burst"],
                     metric["priority"],
                     metric["status"],
+                    metric["completion"],
+                    metric["waiting"],
+                    metric["turnaround"],
+                    first_start.get(metric["id"], metric["arrival"]) - metric["arrival"],
                 ),
             )
 
-        # Insert execution segments
+        # Insert execution segments (a preempted process has several)
         for segment in result["segments"]:
             if segment["process_id"] == "IDLE":
                 continue
@@ -137,6 +156,7 @@ def get_simulations(limit: int = 100) -> list[dict[str, Any]]:
             SELECT
                 Simulation_ID AS id,
                 Algorithm AS algorithm,
+                Is_Preemptive AS is_preemptive,
                 Time_Quantum AS time_quantum,
                 Process_Count AS process_count,
                 Avg_Waiting_Time AS avg_waiting,
@@ -173,6 +193,7 @@ def get_simulation_detail(
             SELECT
                 Simulation_ID AS id,
                 Algorithm AS algorithm,
+                Is_Preemptive AS is_preemptive,
                 Time_Quantum AS time_quantum,
                 Process_Count AS process_count,
                 Avg_Waiting_Time AS avg_waiting,
@@ -192,7 +213,7 @@ def get_simulation_detail(
         # Convert the returned row to a normal dictionary
         simulation = dict(simulation_row) # type: ignore
 
-        # Get execution details
+        # Get execution details (join on BOTH keys: Process_ID is only unique per simulation)
         cursor.execute(
             """
             SELECT
@@ -202,7 +223,8 @@ def get_simulation_detail(
                 e.End_Time AS end
             FROM Execution e
             LEFT JOIN Process p
-                ON p.Process_ID = e.Process_ID
+                ON p.Simulation_ID = e.Simulation_ID
+               AND p.Process_ID = e.Process_ID
             WHERE e.Simulation_ID = %s
             ORDER BY e.Execution_ID
             """,
@@ -214,9 +236,32 @@ def get_simulation_detail(
         # Convert MySQL rows to normal dictionaries
         executions = [dict(row) for row in execution_rows] # type: ignore
 
+        # Get the per-process results of this run
+        cursor.execute(
+            """
+            SELECT
+                Process_ID AS id,
+                Process_Name AS name,
+                Arrival_Time AS arrival,
+                Burst_Time AS burst,
+                Priority AS priority,
+                Completion_Time AS completion,
+                Waiting_Time AS waiting,
+                Turnaround_Time AS turnaround,
+                Response_Time AS response
+            FROM Process
+            WHERE Simulation_ID = %s
+            ORDER BY Arrival_Time, Process_ID
+            """,
+            (simulation_id,),
+        )
+
+        processes = [dict(row) for row in cursor.fetchall()] # type: ignore
+
         return {
             "simulation": simulation,
-            "executions": executions
+            "executions": executions,
+            "processes": processes,
         }
 
     finally:
