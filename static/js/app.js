@@ -159,10 +159,10 @@
     }
     if (invalid.length) {
       event.preventDefault();
-      if (formStatus) formStatus.textContent = "Resolve the highlighted fields before dispatch.";
+      if (formStatus) formStatus.textContent = "Please fix the highlighted fields.";
       invalid[0].focus();
     } else if (formStatus) {
-      formStatus.textContent = "Dispatching workload…";
+      formStatus.textContent = "Running…";
     }
   });
 
