@@ -6,6 +6,18 @@
 {% set saved_runs = history|default([], true) %}
 {% set form_errors = validation_errors|default(errors|default([], true), true) %}
 {% set selected_algorithm = selected_algorithm|default('fcfs') %}
+{% macro flash_box(items) %}
+  {% if items %}
+    <div class="flash-stack" role="status" aria-live="polite">
+      {% for category, message in items %}
+        <div class="flash {{ category }}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          <span>{{ message }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endmacro %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -40,11 +52,20 @@
             <h1>Run history</h1>
             <p>Previously saved simulations.</p>
           </div>
-          <a class="button primary" href="{{ url_for('index') if url_for is defined else '/' }}" data-testid="button-start-run">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            Start a new run
-          </a>
+          <div class="toolbar-actions">
+            {% if saved_runs %}
+              <form method="post" action="{{ url_for('clear_history') }}" class="inline-form" onsubmit="return confirm('Delete ALL saved simulations? This cannot be undone.');">
+                <button class="button danger" type="submit" data-testid="button-delete-all">Delete all history</button>
+              </form>
+            {% endif %}
+            <a class="button primary" href="{{ url_for('index') if url_for is defined else '/' }}" data-testid="button-start-run">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              Start a new run
+            </a>
+          </div>
         </section>
+
+        {{ flash_box(flashes) }}
 
         <section class="panel" aria-labelledby="history-heading">
           <div class="panel-header">
@@ -66,7 +87,11 @@
                   <td>{{ saved_run.process_count|default(saved_run.processes|length if saved_run.processes is defined else '—') }}</td>
                   <td>{{ saved_run.created_at|default(saved_run.timestamp|default('—')) }}</td>
                   <td><span class="state-badge completed">completed</span></td>
-                  <td><a class="history-link" href="{{ url_for('history_detail', id=saved_run.id) if url_for is defined else '/history/' ~ saved_run.id }}" data-testid="link-history-{{ saved_run.id|default(loop.index) }}">View</a></td>
+                  <td><a class="history-link" href="{{ url_for('history_detail', id=saved_run.id) if url_for is defined else '/history/' ~ saved_run.id }}" data-testid="link-history-{{ saved_run.id|default(loop.index) }}">View</a>
+                    <form method="post" action="{{ url_for('delete_history_item', id=saved_run.id) }}" class="inline-form" onsubmit="return confirm('Delete simulation #{{ saved_run.id }}?');">
+                      <button class="link-danger" type="submit" data-testid="button-delete-{{ saved_run.id }}">Delete</button>
+                    </form>
+                  </td>
                 </tr>
               {% else %}
                 <tr><td colspan="6" class="table-empty">No saved simulations yet. Your completed runs will appear here.</td></tr>
@@ -82,6 +107,9 @@
               <div>
                 <h2 class="panel-title" id="detail-heading">Simulation #{{ history_detail.id|default('—') }}</h2>
               </div>
+              <form method="post" action="{{ url_for('delete_history_item', id=history_detail.id) }}" class="inline-form" onsubmit="return confirm('Delete simulation #{{ history_detail.id }}?');">
+                <button class="button danger small" type="submit" data-testid="button-delete-detail">Delete this run</button>
+              </form>
             </div>
             <div class="panel-body">
               {% if history_detail.simulation is defined %}
@@ -139,16 +167,7 @@
           <p>Add processes, choose an algorithm and run the simulation.</p>
         </div>
 
-        {% if flashes is defined and flashes %}
-          <div class="flash-stack" role="status" aria-live="polite">
-            {% for category, message in flashes %}
-              <div class="flash {{ category }}" data-testid="flash-message-{{ loop.index }}">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-                <span>{{ message }}</span>
-              </div>
-            {% endfor %}
-          </div>
-        {% endif %}
+        {{ flash_box(flashes) }}
 
         <div class="workspace">
           <section class="panel input-panel" aria-labelledby="input-heading">

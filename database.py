@@ -267,3 +267,46 @@ def get_simulation_detail(
     finally:
         cursor.close()
         connection.close()
+
+
+def delete_simulation(simulation_id: int) -> bool:
+    """Delete one saved run. Its Process and Execution rows go with it (ON DELETE CASCADE)."""
+    connection = _connect()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute(
+            "DELETE FROM Simulation WHERE Simulation_ID = %s",
+            (simulation_id,),
+        )
+        deleted = cursor.rowcount > 0
+        connection.commit()
+        return deleted
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def delete_all_simulations() -> int:
+    """Delete every saved run (and, by cascade, all Process and Execution rows)."""
+    connection = _connect()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("DELETE FROM Simulation")
+        deleted = cursor.rowcount
+        connection.commit()
+        return int(deleted)
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        cursor.close()
+        connection.close()

@@ -20,6 +20,7 @@ The project demonstrates important Operating System concepts such as **process c
 * Store simulation results in MySQL
 * Store process execution details in MySQL
 * View previous simulation results
+* Delete a single saved simulation, or clear the whole history
 * Simple web-based interface
 
 ## Technologies Used
@@ -286,3 +287,7 @@ The purpose of this project is to provide a simple practical demonstration of **
 * Add performance comparison between algorithms
 * Add additional process management features
 * Improve user interface and responsiveness
+
+## Authors
+
+Developed as a **college PBL project** for demonstrating Operating System and Database Management System concepts.

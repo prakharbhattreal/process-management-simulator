@@ -578,3 +578,20 @@ select.field-control { appearance: none; padding-right: 33px; }
   .footer { display: block; }
   .footer span { display: block; margin-bottom: 7px; }
 }
+
+/* history: delete actions */
+.toolbar-actions { display: flex; gap: 10px; align-items: center; }
+.inline-form { display: inline; margin: 0; }
+.history-table td:last-child { white-space: nowrap; }
+.history-table td:last-child .inline-form { margin-left: 14px; }
+.link-danger {
+  padding: 0;
+  color: var(--ink-soft);
+  background: none;
+  border: 0;
+  font-size: 11px;
+  font-weight: 800;
+}
+.link-danger:hover { color: var(--coral); text-decoration: underline; }
+.button.danger { color: #8d4138; background: var(--coral-pale); border-color: #e6b7ad; }
+.button.danger:hover { background: #efd0c9; }

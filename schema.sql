@@ -1,6 +1,9 @@
-DROP DATABASE IF EXISTS process_management_simulator;
-CREATE DATABASE process_management_simulator;
+CREATE DATABASE IF NOT EXISTS process_management_simulator;
 USE process_management_simulator;
+
+DROP TABLE IF EXISTS Execution;
+DROP TABLE IF EXISTS Process;
+DROP TABLE IF EXISTS Simulation;
 
 CREATE TABLE Simulation (
     Simulation_ID INT PRIMARY KEY AUTO_INCREMENT,
@@ -44,3 +47,5 @@ CREATE TABLE Execution (
         FOREIGN KEY (Simulation_ID, Process_ID) REFERENCES Process(Simulation_ID, Process_ID)
         ON DELETE CASCADE
 );
+
+SHOW TABLES;

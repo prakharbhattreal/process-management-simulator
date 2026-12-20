@@ -15,6 +15,8 @@ from flask import (
 )
 
 from database import (
+    delete_all_simulations,
+    delete_simulation,
     get_simulation_detail,
     get_simulations,
     init_database,
@@ -233,6 +235,25 @@ def history_detail(id: int):
         history=get_simulations(limit=100),
         history_detail=detail,
     )
+
+
+@app.post("/history/<int:id>/delete")
+def delete_history_item(id: int):
+    if delete_simulation(id):
+        flash(f"Simulation #{id} deleted.", "success")
+    else:
+        flash("That simulation could not be found.", "error")
+    return redirect(url_for("history"))
+
+
+@app.post("/history/clear")
+def clear_history():
+    count = delete_all_simulations()
+    if count:
+        flash(f"Deleted {count} saved simulation{'s' if count != 1 else ''}.", "success")
+    else:
+        flash("There was no history to delete.", "info")
+    return redirect(url_for("history"))
 
 
 if __name__ == "__main__":
